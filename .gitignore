@@ -1,0 +1,5 @@
+oauth-credentials.json
+token.json
+.env
+__pycache__/
+*.pyc

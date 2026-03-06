@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Meeting Notes Extractor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 40px;
+      width: 100%;
+      max-width: 700px;
+    }
+
+    .logo {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #6366f1;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      font-size: 15px;
+      margin-bottom: 28px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 14px;
+      color: #374151;
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      height: 180px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      color: #111;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea:focus { border-color: #6366f1; }
+
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 14px;
+      background: #6366f1;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #4f46e5; }
+    button:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    .spinner {
+      display: none;
+      text-align: center;
+      margin-top: 24px;
+      color: #6b7280;
+      font-size: 14px;
+    }
+
+    .results {
+      display: none;
+      margin-top: 28px;
+      border-top: 1.5px solid #f3f4f6;
+      padding-top: 24px;
+    }
+
+    .results h2 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 16px;
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #6366f1;
+      margin-bottom: 6px;
+    }
+
+    .section-content {
+      font-size: 14px;
+      color: #374151;
+      line-height: 1.6;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .tag {
+      background: #f0f0ff;
+      color: #4338ca;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .tag.deadline {
+      background: #fff7ed;
+      color: #c2410c;
+    }
+
+    .success-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #f0fdf4;
+      border: 1.5px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 14px;
+      color: #15803d;
+      font-weight: 500;
+    }
+
+    .error-banner {
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-top: 16px;
+      font-size: 14px;
+      color: #dc2626;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">AI Automation</div>
+    <h1>Meeting Notes Extractor</h1>
+    <p class="subtitle">Paste your meeting notes below and we'll extract the key info and save it to your Google Sheet automatically.</p>
+
+    <label for="notes">Meeting Notes</label>
+    <textarea id="notes" placeholder="Paste your meeting notes here..."></textarea>
+
+    <button id="submitBtn" onclick="processNotes()">Extract & Save to Sheet</button>
+
+    <div class="error-banner" id="errorBanner"></div>
+
+    <div class="spinner" id="spinner">Processing your notes...</div>
+
+    <div class="results" id="results">
+      <div class="success-banner">
+        <span>&#10003;</span> Saved to Google Sheet successfully
+      </div>
+      <h2>Extracted Information</h2>
+
+      <div class="section">
+        <div class="section-title">Summary</div>
+        <div class="section-content" id="summary"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Action Items</div>
+        <div class="tag-list" id="actionItems"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Deadlines</div>
+        <div class="tag-list" id="deadlines"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function processNotes() {
+      const notes = document.getElementById("notes").value.trim();
+      const btn = document.getElementById("submitBtn");
+      const spinner = document.getElementById("spinner");
+      const results = document.getElementById("results");
+      const errorBanner = document.getElementById("errorBanner");
+
+      if (!notes) {
+        errorBanner.textContent = "Please paste your meeting notes first.";
+        errorBanner.style.display = "block";
+        return;
+      }
+
+      btn.disabled = true;
+      spinner.style.display = "block";
+      results.style.display = "none";
+      errorBanner.style.display = "none";
+
+      try {
+        const res = await fetch("/process", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ notes })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Something went wrong.");
+        }
+
+        const { summary, action_items, deadlines } = data.result;
+
+        document.getElementById("summary").textContent = summary;
+
+        const actionList = document.getElementById("actionItems");
+        actionList.innerHTML = action_items.length
+          ? action_items.map(i => `<span class="tag">${i}</span>`).join("")
+          : "<span style='color:#9ca3af;font-size:13px'>None identified</span>";
+
+        const deadlineList = document.getElementById("deadlines");
+        deadlineList.innerHTML = deadlines.length
+          ? deadlines.map(d => `<span class="tag deadline">${d}</span>`).join("")
+          : "<span style='color:#9ca3af;font-size:13px'>None identified</span>";
+
+        results.style.display = "block";
+
+      } catch (err) {
+        errorBanner.textContent = err.message;
+        errorBanner.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        spinner.style.display = "none";
+      }
+    }
+  </script>
+</body>
+</html>
